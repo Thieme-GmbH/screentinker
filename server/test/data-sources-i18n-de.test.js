@@ -32,13 +32,18 @@ function moduleGraph(entry) {
 }
 
 test('every key the Data Sources page uses is in en.js and de.js', () => {
+  const enKeys = new Set([...read('i18n/en.js').matchAll(/^\s*'([^']+)':/gm)].map((m) => m[1]));
   const keys = new Set();
   for (const f of moduleGraph('views/data-sources.js')) {
     const src = read(f);
     for (const m of src.matchAll(/\bt\(\s*'([a-zA-Z0-9_.-]+)'/g)) keys.add(m[1]);
     for (const m of src.matchAll(/\btn\(\s*'([a-zA-Z0-9_.-]+)'/g)) { keys.add(`${m[1]}_one`); keys.add(`${m[1]}_other`); }
+    // A quoted key in a list or map (an option table holds keys, not text).
+    for (const m of src.matchAll(/['"`]([a-zA-Z0-9_]+\.[a-zA-Z0-9_.-]+)['"`]/g)) if (enKeys.has(m[1])) keys.add(m[1]);
   }
-  for (const m of read('i18n/en.js').matchAll(/'(data_sources\.(?:kind|tag|pitch)\.[a-z_]+)':/g)) keys.add(m[1]);
+  // Built from a value: kind/tag/pitch.<type>, every_<minutes>, auth_<type>, pos.connect_<mode>.
+  const FAMILIES = ['data_sources.kind.', 'data_sources.tag.', 'data_sources.pitch.', 'data_sources.every_', 'data_sources.auth_', 'pos.connect_'];
+  for (const k of enKeys) if (FAMILIES.some((p) => k.startsWith(p))) keys.add(k);
   assert.ok(keys.size > 200, `found only ${keys.size} keys`);
   for (const f of ['en.js', 'de.js']) {
     const src = read(`i18n/${f}`);
