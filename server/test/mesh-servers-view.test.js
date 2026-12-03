@@ -486,7 +486,10 @@ test('⚠️ an offline server falls back to the mirror AND SAYS SO', () => {
   const fn = DASHBOARD.slice(DASHBOARD.indexOf('async function loadRemoteDashboard'),
                              DASHBOARD.indexOf('async function loadDashboard'));
   assert.match(fn, /if \(rows === null\)/, 'the fallback is on the live read failing');
-  assert.match(fn, /Showing the last state this server received/);
+  // Translated: the sentence lives in en.js under dashboard.mesh.last_state.
+  assert.match(fn, /t\('dashboard\.mesh\.last_state'/);
+  const en = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'js', 'i18n', 'en.js'), 'utf8');
+  assert.match(en, /'dashboard\.mesh\.last_state': "Showing the last state this server received/);
 });
 
 /* ===================== the read-through proxy ===================== */

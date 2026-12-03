@@ -1203,11 +1203,11 @@ async function loadRemoteDashboard(org) {
     ${liveError ? `
       <div style="border-left:3px solid var(--warning,#f59e0b);background:var(--bg-card);
                   padding:8px 12px;margin-bottom:12px;font-size:12px">
-        Showing the last state this server received — ${esc(liveError)}
+        ${esc(t('dashboard.mesh.last_state', { error: liveError }))}
       </div>` : ''}
     <div class="device-grid">
       ${scoped.map(renderDeviceCard).join('') ||
-        `<div style="color:var(--text-muted);font-size:13px;padding:8px 12px">No screens shared from this server.</div>`}
+        `<div style="color:var(--text-muted);font-size:13px;padding:8px 12px">${esc(t('dashboard.mesh.none_shared'))}</div>`}
     </div>`;
 
   frameCardScreenshots();
@@ -1396,8 +1396,8 @@ async function loadDashboard() {
       html += `
         <div class="wall-section" style="margin-bottom:24px">
           <div style="display:flex;align-items:center;margin-bottom:10px;padding:8px 12px;background:var(--bg-secondary);border-radius:8px;border-left:4px solid #8b5cf6">
-            <strong style="font-size:15px">Video Walls</strong>
-            <span style="color:var(--text-muted);font-size:12px;margin-left:10px">${walls.length} wall${walls.length === 1 ? '' : 's'}</span>
+            <strong style="font-size:15px">${esc(t('nav.walls'))}</strong>
+            <span style="color:var(--text-muted);font-size:12px;margin-left:10px">${esc(tn('dashboard.walls_count', walls.length))}</span>
           </div>
           <div class="device-grid">${walls.map(renderWallCard).join('')}</div>
         </div>

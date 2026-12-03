@@ -181,7 +181,7 @@ export function renderWorkspaceSwitcher(me, remoteOrgs = []) {
 
   if (list.length === 0) {
     container.classList.remove('open');
-    container.innerHTML = `<span class="workspace-switcher-empty">No workspace</span>`;
+    container.innerHTML = `<span class="workspace-switcher-empty">${t('switcher.no_workspace')}</span>`;   // security-ok(dom-html-sink): a fixed translated string
     return;
   }
 
@@ -300,10 +300,10 @@ export function renderWorkspaceSwitcher(me, remoteOrgs = []) {
         localStorage.setItem('token', resp.token);
         window.location.reload();
       } else {
-        showToast('Switch returned no token', 'error');
+        showToast(t('switcher.no_token'), 'error');
       }
     } catch (err) {
-      showToast(err.message || 'Failed to switch workspace', 'error');
+      showToast(err.message || t('switcher.switch_failed'), 'error');
     }
   }
 

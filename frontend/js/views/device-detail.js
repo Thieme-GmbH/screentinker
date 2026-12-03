@@ -803,7 +803,7 @@ export function render(container, deviceId) {
         const img = document.createElement('img');
         img.id = 'currentScreenshot';
         img.src = imgSrc;
-        img.alt = 'Current screen';
+        img.alt = t('device.current_screen');
         img.style.cssText = 'width:100%;height:100%;object-fit:contain';
         screenshotEl.replaceWith(img);
       }
@@ -1087,7 +1087,7 @@ async function loadDevice(deviceId, activeTab = null) {
           <video id="liveVideo" class="live-video" hidden autoplay playsinline muted></video>
           <span id="liveBadge" class="live-badge" hidden>${t('device.live_badge')}</span>
           ${device.screenshot
-            ? `<img id="currentScreenshot" data-auth-src="${esc(screenshotUrl(device.id, Date.now()))}" alt="Current screen">`
+            ? `<img id="currentScreenshot" data-auth-src="${esc(screenshotUrl(device.id, Date.now()))}" alt="${esc(t('device.current_screen'))}">`
             : `<div class="no-screenshot" id="currentScreenshot">
                 <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                   <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
@@ -1733,13 +1733,13 @@ async function loadDevice(deviceId, activeTab = null) {
              (real triggers are external via the API token; this is for testing). -->
         ${can('playback.pip') ? `
         <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border)">
-          <div style="font-weight:600;margin-bottom:8px">Overlay (PiP) — test</div>
+          <div style="font-weight:600;margin-bottom:8px">${esc(t('device.pip.title'))}</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <select id="pipType" class="btn btn-secondary btn-sm" style="min-width:90px">
               <option value="image">image</option>
               <option value="web">web</option>
             </select>
-            <input id="pipUri" type="url" placeholder="https://… (image or page URL)" style="flex:1;min-width:240px;padding:6px 8px;background:#0b0f1a;border:1px solid var(--border);border-radius:6px;color:var(--text)">
+            <input id="pipUri" type="url" placeholder="${esc(t('device.pip.url_placeholder'))}" style="flex:1;min-width:240px;padding:6px 8px;background:#0b0f1a;border:1px solid var(--border);border-radius:6px;color:var(--text)">
             <select id="pipPosition" class="btn btn-secondary btn-sm" style="min-width:120px">
               <option value="top-right">top-right</option>
               <option value="top-left">top-left</option>
@@ -1747,9 +1747,9 @@ async function loadDevice(deviceId, activeTab = null) {
               <option value="bottom-left">bottom-left</option>
               <option value="center">center</option>
             </select>
-            <input id="pipDuration" type="number" min="0" value="30" title="seconds (0 = until cleared)" style="width:90px;padding:6px 8px;background:#0b0f1a;border:1px solid var(--border);border-radius:6px;color:var(--text)">
-            <button class="btn btn-primary btn-sm" id="sendPipBtn">Send overlay</button>
-            <button class="btn btn-secondary btn-sm" id="clearPipBtn">Clear overlay</button>
+            <input id="pipDuration" type="number" min="0" value="30" title="${esc(t('device.pip.duration_hint'))}" style="width:90px;padding:6px 8px;background:#0b0f1a;border:1px solid var(--border);border-radius:6px;color:var(--text)">
+            <button class="btn btn-primary btn-sm" id="sendPipBtn">${esc(t('device.pip.send'))}</button>
+            <button class="btn btn-secondary btn-sm" id="clearPipBtn">${esc(t('device.pip.clear'))}</button>
           </div>
         </div>
         ` : ''}
@@ -3600,12 +3600,12 @@ function setupActions(device) {
 
   // Screen Off
   document.getElementById('screenOffBtn')?.addEventListener('click', () => {
-    sendWithFeedback('screen_off', 'Screen off', 'device.toast.screen_off_sent');
+    sendWithFeedback('screen_off', t('device.ctl.screen_off'), 'device.toast.screen_off_sent');
   });
 
   // Screen On
   document.getElementById('screenOnBtn')?.addEventListener('click', () => {
-    sendWithFeedback('screen_on', 'Screen on', 'device.toast.screen_on_sent');
+    sendWithFeedback('screen_on', t('device.ctl.screen_on'), 'device.toast.screen_on_sent');
   });
 
   // Launch Player
@@ -3658,7 +3658,7 @@ function setupActions(device) {
   // Drops every staged APK on the panel so the next check downloads afresh. The escape hatch for a
   // player holding a bad download — a cached file that cannot install but is reused every attempt.
   document.getElementById('clearUpdateCacheBtn')?.addEventListener('click', () => {
-    sendWithFeedback('clear_update_cache', 'Clear update cache', 'device.toast.update_cache_cleared');
+    sendWithFeedback('clear_update_cache', t('device.ctl.clear_update_cache'), 'device.toast.update_cache_cleared');
   });
 
   // #109: PiP overlay tester — pushes/clears an overlay via the public API (POST /api/pip).
@@ -3672,7 +3672,7 @@ function setupActions(device) {
         position: document.getElementById('pipPosition').value,
         duration: Number(document.getElementById('pipDuration').value) || 0,
       });
-      showToast(`Overlay sent (${res.sent} sent, ${res.offline} offline)`, res.sent ? 'success' : 'warning');
+      showToast(t('device.pip.sent', { sent: res.sent, offline: res.offline }), res.sent ? 'success' : 'warning');
     } catch (err) { showToast(err.message, 'error'); }
   });
   document.getElementById('clearPipBtn')?.addEventListener('click', async () => {
@@ -4512,16 +4512,16 @@ function renderDiagPanel(w) {
   return `
     <div class="info-card" id="diagCard" style="grid-column:1/-1;margin-bottom:16px">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px">
-        <div class="info-card-label">Frame-rate diagnostic${w.widget_name ? ' · ' + esc(w.widget_name) : ''}</div>
-        <span id="diagVerdict" style="font-weight:700;font-size:15px;color:var(--text-muted)">waiting for panel…</span>
+        <div class="info-card-label">${esc(t('device.diag.title'))}${w.widget_name ? ' · ' + esc(w.widget_name) : ''}</div>
+        <span id="diagVerdict" style="font-weight:700;font-size:15px;color:var(--text-muted)">${esc(t('device.diag.waiting'))}</span>
       </div>
       <div class="info-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
         <div class="info-card"><div class="info-card-label">FPS</div><div class="info-card-value" id="diagFps">--</div></div>
-        <div class="info-card"><div class="info-card-label">Refresh</div><div class="info-card-value" id="diagHz">--</div></div>
-        <div class="info-card"><div class="info-card-label">Long frames</div><div class="info-card-value" id="diagLong">--</div></div>
-        <div class="info-card"><div class="info-card-label">Worst stall</div><div class="info-card-value" id="diagWorst">--</div></div>
+        <div class="info-card"><div class="info-card-label">${esc(t('device.diag.refresh'))}</div><div class="info-card-value" id="diagHz">--</div></div>
+        <div class="info-card"><div class="info-card-label">${esc(t('device.diag.long_frames'))}</div><div class="info-card-value" id="diagLong">--</div></div>
+        <div class="info-card"><div class="info-card-label">${esc(t('device.diag.worst_stall'))}</div><div class="info-card-value" id="diagWorst">--</div></div>
       </div>
-      <div style="margin-top:10px;font-size:12px;color:var(--text-muted)" id="diagMeta">The panel running this widget reports its frame timing here every few seconds.</div>
+      <div style="margin-top:10px;font-size:12px;color:var(--text-muted)" id="diagMeta">${esc(t('device.diag.intro'))}</div>
       <div style="margin-top:6px;font-size:12px;color:var(--danger);font-family:ui-monospace,Menlo,monospace" id="diagStalls"></div>
     </div>`;
 }
@@ -4544,8 +4544,8 @@ function updateDiagPanel(d) {
   if (!v) { if (diagPollTimer) { clearInterval(diagPollTimer); diagPollTimer = null; } return; } // navigated away
   const set = (id, val, color) => { const el = document.getElementById(id); if (el) { el.textContent = val; if (color) el.style.color = color; } };
   if (!d) {
-    v.textContent = 'no report yet'; v.style.color = 'var(--text-muted)';
-    set('diagMeta', 'No data received yet — make sure the panel is showing this widget, then give it a few seconds.');
+    v.textContent = t('device.diag.no_report'); v.style.color = 'var(--text-muted)';
+    set('diagMeta', t('device.diag.no_data'));
     return;
   }
   const age = d.receivedAt ? Math.max(0, Math.round((Date.now() - d.receivedAt) / 1000)) : null;
@@ -4553,19 +4553,19 @@ function updateDiagPanel(d) {
   const verdict = d.verdict || 'measuring';
   const vcolor = verdict === 'SMOOTH' ? 'var(--success)' : (verdict === 'STALLING' ? 'var(--danger)' : 'var(--text-muted)');
   // If we haven't heard from THIS panel recently, say so plainly rather than showing stale numbers as live.
-  if (stale) { v.textContent = 'no live report'; v.style.color = 'var(--text-muted)'; }
+  if (stale) { v.textContent = t('device.diag.no_live'); v.style.color = 'var(--text-muted)'; }
   else { v.textContent = verdict; v.style.color = vcolor; }
   set('diagFps', d.fps != null ? String(d.fps) : '--');
   set('diagHz', d.refreshHz != null ? d.refreshHz + ' Hz' : '--');
   set('diagLong', d.longFrames != null ? String(d.longFrames) : '--', d.longFrames > 0 ? 'var(--danger)' : 'var(--success)');
   set('diagWorst', d.worstStallMs != null ? d.worstStallMs + ' ms' : '--', d.worstStallMs > 50 ? 'var(--danger)' : 'var(--text)');
   const meta = [];
-  if (d.vp) meta.push('viewport ' + d.vp);
-  if (d.dpr) meta.push('dpr ' + d.dpr);
-  if (d.elapsedS != null) meta.push('running ' + d.elapsedS + 's');
-  if (age != null) meta.push('last report ' + age + 's ago');
+  if (d.vp) meta.push(t('device.diag.viewport', { v: d.vp }));
+  if (d.dpr) meta.push(t('device.diag.dpr', { v: d.dpr }));
+  if (d.elapsedS != null) meta.push(t('device.diag.running', { s: d.elapsedS }));
+  if (age != null) meta.push(t('device.diag.last_report', { s: age }));
   set('diagMeta', meta.join(' · '));
-  set('diagStalls', Array.isArray(d.recent) && d.recent.length ? ('recent stalls: ' + d.recent.join('   ')) : '');
+  set('diagStalls', Array.isArray(d.recent) && d.recent.length ? t('device.diag.recent_stalls', { list: d.recent.join('   ') }) : '');
 }
 
 export function cleanup() {
