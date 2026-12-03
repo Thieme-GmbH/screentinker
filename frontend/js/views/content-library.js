@@ -1540,7 +1540,7 @@ function showEditModal(contentItem, onSave, { focus = null } = {}) {
           body: JSON.stringify(updateData)
         });
         const body = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(body.error || 'Update failed');
+        if (!r.ok) throw new Error(body.error || t('content.err.update_failed'));
         pendingReview = !!body.pending_review;
       }
 
