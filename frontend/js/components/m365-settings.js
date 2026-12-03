@@ -31,6 +31,14 @@ import { t } from '../i18n.js';
 
 const when = (ts) => (ts ? new Date(ts * 1000).toLocaleString() : 'never');
 
+// The status line of a Microsoft 365 or Google Drive setup card. Every value in it is esc()'d.
+function statusHtml(app) {
+  if (!app.configured) return `<span style="color:var(--text-muted)">${esc(t('m365.status_none'))}</span>`;
+  if (app.last_test_ok === true) return `<span style="color:var(--success,#15803d)">${esc(t('m365.status_ok', { when: when(app.last_test_at) }))}</span>`;
+  if (app.last_test_ok === false) return `<span style="color:var(--danger,#b91c1c)">${esc(t('m365.status_failed', { error: app.last_error || '' }))}</span>`;
+  return `<span style="color:var(--text-muted)">${esc(t('m365.status_untested'))}</span>`;
+}
+
 export async function mountM365Settings(host) {
   if (!host) return;
   let app;
@@ -40,27 +48,22 @@ export async function mountM365Settings(host) {
   render();
 
   function render() {
-    const status = !app.configured ? '<span style="color:var(--text-muted)">Not set up</span>'
-      : app.last_test_ok === true ? `<span style="color:var(--success,#15803d)">Working — tested ${esc(when(app.last_test_at))}</span>`
-      : app.last_test_ok === false ? `<span style="color:var(--danger,#b91c1c)">Test failed: ${esc(app.last_error || '')}</span>`
-      : '<span style="color:var(--text-muted)">Saved, not tested yet</span>';
+    const status = statusHtml(app);
     host.innerHTML = `
       <h3>Microsoft 365</h3>
       <p style="color:var(--text-muted);font-size:12px;margin-bottom:8px">
-        Connect your organization's own Microsoft Entra app to sync SharePoint and OneDrive folders into the content library.
-        Register an app in your tenant, give it the <strong>Files.Read.All</strong> (or <strong>Sites.Selected</strong>) application permission with admin consent, and create a client secret.
-        See docs/cloud-documents.md.</p>
+        ${esc(t('m365.intro'))}</p>
       <div style="font-size:13px;margin-bottom:10px">${status}</div>
       <div style="display:grid;gap:10px;max-width:560px">
-        <div class="form-group"><label>Directory (tenant) ID</label>
+        <div class="form-group"><label>${esc(t('m365.tenant_id'))}</label>
           <input type="text" class="input" data-m="tenant_id" value="${esc(app.tenant_id || '')}" placeholder="00000000-0000-0000-0000-000000000000" spellcheck="false"></div>
-        <div class="form-group"><label>Application (client) ID</label>
+        <div class="form-group"><label>${esc(t('m365.client_id'))}</label>
           <input type="text" class="input" data-m="client_id" value="${esc(app.client_id || '')}" placeholder="00000000-0000-0000-0000-000000000000" spellcheck="false"></div>
-        <div class="form-group"><label>Client secret value</label>
-          <input type="password" class="input" data-m="client_secret" autocomplete="new-password" placeholder="${app.has_client_secret ? 'A secret is set — leave empty to keep it' : 'Paste the secret VALUE (not its ID)'}"></div>
+        <div class="form-group"><label>${esc(t('m365.client_secret'))}</label>
+          <input type="password" class="input" data-m="client_secret" autocomplete="new-password" placeholder="${esc(app.has_client_secret ? t('m365.secret_set') : t('m365.secret_paste'))}"></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="btn btn-primary btn-sm" data-m-act="save">Save</button>
-          ${app.configured ? '<button class="btn btn-secondary btn-sm" data-m-act="test">Test connection</button><button class="btn btn-danger btn-sm" data-m-act="remove">Remove</button>' : ''}
+          <button class="btn btn-primary btn-sm" data-m-act="save">${esc(t('common.save'))}</button>
+          ${app.configured ? `<button class="btn btn-secondary btn-sm" data-m-act="test">${esc(t('m365.test'))}</button><button class="btn btn-danger btn-sm" data-m-act="remove">${esc(t('m365.remove'))}</button>` : ''}
         </div>
       </div>`;
     host.querySelector('[data-m-act="save"]').addEventListener('click', save);
@@ -76,7 +79,7 @@ export async function mountM365Settings(host) {
     if (secret) body.client_secret = secret;
     try {
       app = await api.put('/m365/app', body);
-      showToast('Microsoft 365 saved', 'success');
+      showToast(t('m365.saved'), 'success');
       render();
       await test();
     } catch (err) { showToast(err.message, 'error'); }
@@ -85,15 +88,15 @@ export async function mountM365Settings(host) {
   async function test() {
     try {
       const r = await api.post('/m365/app/test', {});
-      showToast(r.ok ? 'Microsoft accepted the app credentials' : r.error, r.ok ? 'success' : 'error');
+      showToast(r.ok ? t('m365.test_ok') : r.error, r.ok ? 'success' : 'error');
       app = await api.get('/m365/app');
       render();
     } catch (err) { showToast(err.message, 'error'); }
   }
 
   async function remove() {
-    if (!confirm('Remove the Microsoft 365 app? Folder syncs stop until it is set up again. Files already synced stay in the library.')) return;
-    try { await api.delete('/m365/app'); app = { configured: false, can_manage: true }; render(); showToast('Microsoft 365 removed', 'success'); }
+    if (!confirm(t('m365.remove_confirm'))) return;
+    try { await api.delete('/m365/app'); app = { configured: false, can_manage: true }; render(); showToast(t('m365.removed'), 'success'); }
     catch (err) { showToast(err.message, 'error'); }
   }
 }
@@ -109,24 +112,19 @@ export async function mountGoogleDriveSettings(host) {
   render();
 
   function render() {
-    const status = !app.configured ? '<span style="color:var(--text-muted)">Not set up</span>'
-      : app.last_test_ok === true ? `<span style="color:var(--success,#15803d)">Working, tested ${esc(when(app.last_test_at))}</span>`
-      : app.last_test_ok === false ? `<span style="color:var(--danger,#b91c1c)">Test failed: ${esc(app.last_error || '')}</span>`
-      : '<span style="color:var(--text-muted)">Saved, not tested yet</span>';
+    const status = statusHtml(app);
     host.innerHTML = `
       <h3>Google Drive</h3>
       <p style="color:var(--text-muted);font-size:12px;margin-bottom:8px">
-        Connect your organization's own Google Cloud service account to sync Google Drive folders into the content library.
-        In Google Cloud: create a service account, enable the <strong>Google Drive API</strong> in its project, and create a JSON key.
-        Then share each Drive folder with the service account's address (Viewer is enough). See docs/cloud-documents.md.</p>
+        ${esc(t('gdrive.intro'))}</p>
       <div style="font-size:13px;margin-bottom:10px">${status}</div>
-      ${app.configured ? `<div style="font-size:13px;margin-bottom:10px">Share folders with: <code style="user-select:all">${esc(app.client_email || '')}</code></div>` : ''}
+      ${app.configured ? `<div style="font-size:13px;margin-bottom:10px">${esc(t('gdrive.share_with'))} <code style="user-select:all">${esc(app.client_email || '')}</code></div>` : ''}
       <div style="display:grid;gap:10px;max-width:560px">
-        <div class="form-group"><label>Service account JSON key</label>
-          <textarea class="input" data-g="json" rows="4" spellcheck="false" style="font-family:monospace;font-size:12px" placeholder="${app.has_private_key ? 'A key is set. Leave empty to keep it.' : 'Paste the whole JSON key file'}"></textarea></div>
+        <div class="form-group"><label>${esc(t('gdrive.json_key'))}</label>
+          <textarea class="input" data-g="json" rows="4" spellcheck="false" style="font-family:monospace;font-size:12px" placeholder="${esc(app.has_private_key ? t('gdrive.key_set') : t('gdrive.key_paste'))}"></textarea></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="btn btn-primary btn-sm" data-g-act="save">Save</button>
-          ${app.configured ? '<button class="btn btn-secondary btn-sm" data-g-act="test">Test connection</button><button class="btn btn-danger btn-sm" data-g-act="remove">Remove</button>' : ''}
+          <button class="btn btn-primary btn-sm" data-g-act="save">${esc(t('common.save'))}</button>
+          ${app.configured ? `<button class="btn btn-secondary btn-sm" data-g-act="test">${esc(t('m365.test'))}</button><button class="btn btn-danger btn-sm" data-g-act="remove">${esc(t('m365.remove'))}</button>` : ''}
         </div>
       </div>`;
     host.querySelector('[data-g-act="save"]').addEventListener('click', save);
@@ -138,7 +136,7 @@ export async function mountGoogleDriveSettings(host) {
     const key = host.querySelector('[data-g="json"]').value.trim();
     try {
       app = await api.put('/m365/google/app', key ? { service_account_json: key } : {});
-      showToast('Google Drive saved', 'success');
+      showToast(t('gdrive.saved'), 'success');
       render();
       await test();
     } catch (err) { showToast(err.message, 'error'); }
@@ -147,15 +145,15 @@ export async function mountGoogleDriveSettings(host) {
   async function test() {
     try {
       const r = await api.post('/m365/google/app/test', {});
-      showToast(r.ok ? 'Google accepted the service account' : r.error, r.ok ? 'success' : 'error');
+      showToast(r.ok ? t('gdrive.test_ok') : r.error, r.ok ? 'success' : 'error');
       app = await api.get('/m365/google/app');
       render();
     } catch (err) { showToast(err.message, 'error'); }
   }
 
   async function remove() {
-    if (!confirm('Remove the Google service account? Drive folder syncs stop until it is set up again. Files already synced stay in the library.')) return;
-    try { await api.delete('/m365/google/app'); app = { configured: false, can_manage: true }; render(); showToast('Google Drive removed', 'success'); }
+    if (!confirm(t('gdrive.remove_confirm'))) return;
+    try { await api.delete('/m365/google/app'); app = { configured: false, can_manage: true }; render(); showToast(t('gdrive.removed'), 'success'); }
     catch (err) { showToast(err.message, 'error'); }
   }
 }

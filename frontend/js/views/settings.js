@@ -265,16 +265,16 @@ export async function render(container) {
 
     ${canManageOrgSecurity ? `
     <div class="settings-section">
-      <h3>Documents</h3>
+      <h3>${t('settings.docs.title')}</h3>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
         <div>
-          <div style="font-weight:600">PDF import resolution</div>
+          <div style="font-weight:600">${t('settings.docs.pdf_label')}</div>
           <div style="color:var(--text-muted);font-size:13px;max-width:56ch">
-            The longest edge each PDF page is rendered to when imported, in pixels. Higher is sharper on large screens but uses more memory and renders slower on low-power players such as a Raspberry Pi. Applies to new imports.
+            ${t('settings.docs.pdf_hint')}
           </div>
         </div>
         <select id="pdfMaxEdgeSelect" class="input" style="width:auto">
-          <option value="1920">Full HD (1920 px)</option>
+          <option value="1920">${t('settings.docs.pdf_fhd')}</option>
           <option value="2560">QHD (2560 px)</option>
           <option value="3840">4K (3840 px)</option>
         </select>
@@ -283,17 +283,17 @@ export async function render(container) {
 
     ${canManageOrgSecurity && (user.self_hosted === true || widgetIsolationDisabled) ? `
     <div class="settings-section">
-      <h3>Security</h3>
+      <h3>${t('settings.security.title')}</h3>
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap">
         <div style="min-width:260px;flex:1">
-          <div style="font-weight:600">Widget sandbox isolation</div>
+          <div style="font-weight:600">${t('settings.security.sandbox')}</div>
           <div style="font-size:12px;color:var(--text-muted);margin-top:4px">
-            Keep widget code in a null-origin sandbox. Turning this off allows widget code to run with same-origin access.
+            ${t('settings.security.sandbox_hint')}
           </div>
         </div>
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap">
           <input type="checkbox" id="widgetSandboxIsolationToggle" ${widgetIsolationDisabled ? '' : 'checked'}>
-          <span>${widgetIsolationDisabled ? 'Isolation disabled' : 'Isolation enabled'}</span>
+          <span>${widgetIsolationDisabled ? t('settings.security.isolation_off') : t('settings.security.isolation_on')}</span>
         </label>
       </div>
     </div>
@@ -307,8 +307,8 @@ export async function render(container) {
 
     ${isSuperAdmin ? `
     <div class="settings-section" id="telemetrySection">
-      <h3>Install statistics</h3>
-      <div id="telemetryBody"><p style="color:var(--text-muted);font-size:13px">Loading…</p></div>
+      <h3>${t('telemetry.title')}</h3>
+      <div id="telemetryBody"><p style="color:var(--text-muted);font-size:13px">${t('common.loading')}</p></div>
     </div>
     ` : ''}
 
@@ -896,57 +896,51 @@ export async function render(container) {
     if (!box) return;
     let info;
     try { info = await api.adminGetTelemetry(); }
-    catch { box.innerHTML = `<p style="color:var(--text-muted);font-size:13px">Unavailable.</p>`; return; }
+    catch { box.innerHTML = `<p style="color:var(--text-muted);font-size:13px">${esc(t('telemetry.unavailable'))}</p>`; return; }
 
     const on = info.state === 'on';
     const sent = info.last_report
-      ? `Last sent ${new Date(info.last_report.at * 1000).toLocaleString()}.`
-      : 'Nothing has been sent yet.';
+      ? t('telemetry.last_sent', { when: new Date(info.last_report.at * 1000).toLocaleString() })
+      : t('telemetry.nothing_sent');
 
     // A blocked outbound connection is the normal failure on a self-hosted box, and it is
     // otherwise invisible — the operator just sees nothing arriving. Name the failure and the
     // host, so the fix is "allow this in the firewall" rather than "guess".
     const failed = on && info.last_error;
     const why = failed
-      ? ({ network: 'the connection was refused or the address did not resolve',
-           timeout: 'the connection timed out' }[info.last_error.reason]
-         || `the server replied ${esc(info.last_error.reason)}`)
+      ? ({ network: t('telemetry.err_network'),
+           timeout: t('telemetry.err_timeout') }[info.last_error.reason]
+         || t('telemetry.err_reply', { reason: info.last_error.reason }))
       : '';
 
     box.innerHTML = `
       <p style="color:var(--text-muted);font-size:13px;margin-bottom:12px">
-        ScreenTinker can't see how widely it's deployed, because most installs are private by
-        design. Sharing lets us say how many screens are running — nothing more.
+        ${esc(t('telemetry.intro'))}
       </p>
       <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
         <input type="checkbox" id="telemetryToggle" ${on ? 'checked' : ''}>
-        Share install statistics
+        ${esc(t('telemetry.toggle'))}
       </label>
       <p style="color:var(--text-muted);font-size:12px;margin-bottom:6px">
-        Everything that would be sent, in full:
+        ${esc(t('telemetry.payload_label'))}
       </p>
       <pre style="background:var(--bg-input,rgba(0,0,0,.2));padding:10px;border-radius:var(--radius);font-size:12px;overflow-x:auto;margin-bottom:8px">${esc(JSON.stringify(info.payload, null, 2))}</pre>
       <p style="color:var(--text-muted);font-size:12px;margin-bottom:${info.extra_endpoint ? '4' : '8'}px">
-        ${on ? 'Sent once a day to' : 'When enabled, sent once a day to'}
-        <code style="font-size:11px">${esc(info.endpoint || '')}</code>. If this server's outbound
-        traffic is filtered, that address has to be allowed or the reports never arrive.
+        ${esc(on ? t('telemetry.sent_to') : t('telemetry.would_send_to'))}
+        <code style="font-size:11px">${esc(info.endpoint || '')}</code>. ${esc(t('telemetry.firewall'))}
       </p>
       ${info.extra_endpoint ? `
       <p style="color:var(--text-muted);font-size:12px;margin-bottom:8px">
-        A second copy also goes to your own collector at
-        <code style="font-size:11px">${esc(info.extra_endpoint)}</code>, configured on this server
-        with <code style="font-size:11px">TELEMETRY_EXTRA_ENDPOINT</code>. That is in addition to
-        the above, not instead of it — turn the switch off if you want your own statistics without
-        sharing.
+        ${esc(t('telemetry.extra_before'))}
+        <code style="font-size:11px">${esc(info.extra_endpoint)}</code>, ${esc(t('telemetry.extra_configured'))}
+        <code style="font-size:11px">TELEMETRY_EXTRA_ENDPOINT</code>. ${esc(t('telemetry.extra_after'))}
       </p>` : ''}
       ${failed ? `
       <p style="font-size:12px;color:var(--danger);margin-bottom:8px">
-        The last attempt (${esc(new Date(info.last_error.at * 1000).toLocaleString())}) did not get
-        through — ${why}. Check that outbound HTTPS to that address is permitted.
+        ${esc(t('telemetry.last_failed', { when: new Date(info.last_error.at * 1000).toLocaleString(), why }))}
       </p>` : ''}
       <p style="color:var(--text-muted);font-size:12px">
-        No names, addresses, content, or user details. The ID is random and identifies the install
-        only so repeat reports aren't counted twice. ${esc(sent)}
+        ${esc(t('telemetry.privacy'))} ${esc(sent)}
       </p>
     `;
 
@@ -956,13 +950,13 @@ export async function render(container) {
         // Turning it on sends immediately, so a blocked firewall is reported here and now rather
         // than failing quietly tonight — say so plainly instead of a cheerful success toast.
         const r = await api.adminSetTelemetry(enabled);
-        if (!enabled) showToast('Install statistics off', 'success');
-        else if (r.first_report && r.first_report.sent) showToast('Shared — thank you', 'success');
-        else showToast('Saved, but the first report did not get through — see below', 'error');
+        if (!enabled) showToast(t('telemetry.toast_off'), 'success');
+        else if (r.first_report && r.first_report.sent) showToast(t('telemetry.toast_on'), 'success');
+        else showToast(t('telemetry.toast_failed'), 'error');
         loadTelemetry();
       } catch {
         e.target.checked = !enabled;
-        showToast('Could not save that setting', 'error');
+        showToast(t('telemetry.toast_save_failed'), 'error');
       }
     });
   }
@@ -1979,14 +1973,14 @@ export async function render(container) {
       const checkbox = e.currentTarget;
       const on = !!checkbox.checked;
       const workspaceId = user.current_workspace_id;
-      if (!workspaceId) { checkbox.checked = !on; showToast('No active workspace', 'error'); return; }
+      if (!workspaceId) { checkbox.checked = !on; showToast(t('settings.no_workspace'), 'error'); return; }
       try {
         await api.setLiveFieldPatch(workspaceId, on);
         user.current_organization = { ...(user.current_organization || {}), live_field_patch: on ? 1 : 0 };
         localStorage.setItem('user', JSON.stringify(user));
         const label = checkbox.parentElement?.querySelector('span');
-        if (label) label.textContent = on ? 'On' : 'Off';
-        showToast(on ? 'Live field updates enabled' : 'Live field updates disabled', 'success');
+        if (label) label.textContent = on ? t('settings.on') : t('settings.off');
+        showToast(on ? t('settings.live_fields_on') : t('settings.live_fields_off'), 'success');
       } catch (err) {
         checkbox.checked = !on;
         showToast(err.message, 'error');
@@ -2002,12 +1996,12 @@ export async function render(container) {
       const prev = String(user.current_organization?.pdf_max_edge || 1920);
       const val = Number(select.value);
       const workspaceId = user.current_workspace_id;
-      if (!workspaceId) { select.value = prev; showToast('No active workspace', 'error'); return; }
+      if (!workspaceId) { select.value = prev; showToast(t('settings.no_workspace'), 'error'); return; }
       try {
         await api.setPdfRenderResolution(workspaceId, val);
         user.current_organization = { ...(user.current_organization || {}), pdf_max_edge: val };
         localStorage.setItem('user', JSON.stringify(user));
-        showToast('PDF import resolution updated', 'success');
+        showToast(t('settings.docs.pdf_saved'), 'success');
       } catch (err) {
         select.value = prev;
         showToast(err.message, 'error');
@@ -2021,7 +2015,7 @@ export async function render(container) {
     const workspaceId = user.current_workspace_id;
     if (!workspaceId) {
       checkbox.checked = !shouldEnableIsolation;
-      showToast('No active workspace', 'error');
+      showToast(t('settings.no_workspace'), 'error');
       return;
     }
 
@@ -2038,7 +2032,7 @@ export async function render(container) {
         });
         const nextUser = { ...user, current_organization: { ...(user.current_organization || {}), widget_sandbox_isolation_disabled: 1 } };
         localStorage.setItem('user', JSON.stringify(nextUser));
-        showToast('Widget sandbox isolation disabled', 'success');
+        showToast(t('settings.security.toast_off'), 'success');
       } catch (err) {
         checkbox.checked = true;
         showToast(err.message, 'error');
@@ -2050,7 +2044,7 @@ export async function render(container) {
       await api.updateWorkspaceSecuritySettings(workspaceId, { widgetSandboxIsolationDisabled: false });
       const nextUser = { ...user, current_organization: { ...(user.current_organization || {}), widget_sandbox_isolation_disabled: 0 } };
       localStorage.setItem('user', JSON.stringify(nextUser));
-      showToast('Widget sandbox isolation enabled', 'success');
+      showToast(t('settings.security.toast_on'), 'success');
     } catch (err) {
       checkbox.checked = false;
       showToast(err.message, 'error');
