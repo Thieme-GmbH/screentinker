@@ -1,10 +1,12 @@
 'use strict';
 
 /*
- * The Playlists page is complete in German: every key it and the components it draws use (smart
- * rules, head office slots, review bar, item conditions, the library frame, getting started) has a
- * de.js entry, plural forms included. Other locales fall back to English (AGENTS.md), so only en
- * and de are checked here.
+ * The Playlists page is complete in German: every key that views/playlists.js and the local modules they
+ * import (followed recursively) use has an en.js and a de.js entry. Keys are found three ways, because
+ * many are not spelled out in a t() call: t('key') and tn('key') (both plural forms), a quoted literal
+ * that is an en.js key (option lists and maps hold keys), and the families the code builds from a
+ * value ('review.status.' + status, `slides.kind.${kind}`), counted when the code names the prefix.
+ * Other locales fall back to English (AGENTS.md).
  */
 
 const { test } = require('node:test');
@@ -13,42 +15,54 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..', '..', 'frontend', 'js');
-const FILES = [
-  'views/playlists.js',
-  'components/smart-rules.js',
-  'components/corporate-ui.js',
-  'components/corporate-slot-dialog.js',
-  'components/playlist-layout.js',
-  'components/campaign-editor.js',
-  'components/approval-actions.js',
-  'components/content-picker.js',
-  'components/library/resource-library.js',
-  'components/getting-started.js',
-];
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const ENTRIES = ['views/playlists.js'];
+const FAMILIES = ['widget.type.', 'templates.filter_status_', 'templates.filter_orientation_', 'menu.starter.', 'menu.theme.',
+  'data_sources.every_', 'data_sources.auth_', 'pos.connect_', 'data_sources.kind.', 'data_sources.tag.', 'data_sources.pitch.',
+  'review.status.', 'device.event.', 'sv.explain.', 'dashboard.field.', 'slides.kind.', 'slides.aspect.'];
 
-function usedKeys() {
-  const keys = new Set();
-  for (const f of FILES) {
-    const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
-    for (const m of src.matchAll(/\bt\(\s*'([a-zA-Z0-9_.-]+)'/g)) keys.add(m[1]);
-    for (const m of src.matchAll(/\btn\(\s*'([a-zA-Z0-9_.-]+)'/g)) { keys.add(`${m[1]}_one`); keys.add(`${m[1]}_other`); }
+// The views and every local module they pull in, statically or with import().
+function moduleGraph(entries) {
+  const seen = new Set();
+  const stack = [...entries];
+  while (stack.length) {
+    const f = stack.pop();
+    if (seen.has(f)) continue;
+    seen.add(f);
+    for (const m of read(f).matchAll(/(?:from|import\()\s*'(\.{1,2}\/[^']+\.js)'/g)) {
+      const r = path.posix.normalize(path.posix.join(path.posix.dirname(f), m[1]));
+      if (r === 'i18n.js' || r === 'api.js' || r === 'app.js' || r.startsWith('i18n/')) continue;
+      if (fs.existsSync(path.join(ROOT, r))) stack.push(r);
+    }
   }
-  return keys;
+  return [...seen];
 }
 
 test('every key the Playlists page uses is in en.js and de.js', () => {
-  const keys = usedKeys();
-  assert.ok(keys.size > 400, `found only ${keys.size} keys`);
+  const enKeys = new Set([...read('i18n/en.js').matchAll(/^\s*'([^']+)':/gm)].map((m) => m[1]));
+  const files = moduleGraph(ENTRIES);
+  const keys = new Set();
+  let all = '';
+  for (const f of files) {
+    const src = read(f);
+    all += src;
+    // A key ending in '.' is a prefix ('review.status.' + status), covered by FAMILIES.
+    for (const m of src.matchAll(/\bt\(\s*'([a-zA-Z0-9_.-]+)'/g)) if (!m[1].endsWith('.')) keys.add(m[1]);
+    for (const m of src.matchAll(/\btn\(\s*'([a-zA-Z0-9_.-]+)'/g)) { keys.add(`${m[1]}_one`); keys.add(`${m[1]}_other`); }
+    for (const m of src.matchAll(/['"`]([a-zA-Z0-9_]+\.[a-zA-Z0-9_.-]+)['"`]/g)) if (enKeys.has(m[1])) keys.add(m[1]);
+  }
+  const used = FAMILIES.filter((p) => all.includes(p) || all.includes(`${p.slice(0, -1)}_\${`) || all.includes(`${p}\${`));
+  for (const k of enKeys) if (used.some((p) => k.startsWith(p))) keys.add(k);
+  assert.ok(keys.size > 600, `found only ${keys.size} keys`);
   for (const f of ['en.js', 'de.js']) {
-    const src = fs.readFileSync(path.join(ROOT, 'i18n', f), 'utf8');
+    const src = read(`i18n/${f}`);
     const missing = [...keys].filter((k) => !src.includes(`'${k}':`));
     assert.deepEqual(missing, [], `${f} is missing ${missing.join(', ')}`);
   }
 });
 
 test('de.js has no key twice (a later duplicate would silently win)', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'i18n', 'de.js'), 'utf8');
   const seen = new Set(); const dup = [];
-  for (const m of src.matchAll(/^\s*'([^']+)':/gm)) { if (seen.has(m[1])) dup.push(m[1]); seen.add(m[1]); }
+  for (const m of read('i18n/de.js').matchAll(/^\s*'([^']+)':/gm)) { if (seen.has(m[1])) dup.push(m[1]); seen.add(m[1]); }
   assert.deepEqual(dup, []);
 });
