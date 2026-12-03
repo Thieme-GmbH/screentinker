@@ -1,10 +1,12 @@
 'use strict';
 
 /*
- * The Schedule page is complete in German: every key that views/schedule.js and the local modules
- * it imports (followed recursively: calendar, grid, folder select, library frame, add content, head
- * office) use has an en.js and a de.js entry, plural forms included. Other locales fall back to
- * English (AGENTS.md).
+ * The Schedule page is complete in German: every key that views/schedule.js and the local modules they
+ * import (followed recursively) use has an en.js and a de.js entry. Keys are found three ways, because
+ * many are not spelled out in a t() call: t('key') and tn('key') (both plural forms), a quoted literal
+ * that is an en.js key (option lists and maps hold keys), and the families the code builds from a
+ * value ('review.status.' + status, `slides.kind.${kind}`), counted when the code names the prefix.
+ * Other locales fall back to English (AGENTS.md).
  */
 
 const { test } = require('node:test');
@@ -14,11 +16,15 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..', '..', 'frontend', 'js');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const ENTRIES = ['views/schedule.js'];
+const FAMILIES = ['widget.type.', 'templates.filter_status_', 'templates.filter_orientation_', 'menu.starter.', 'menu.theme.',
+  'data_sources.every_', 'data_sources.auth_', 'pos.connect_', 'data_sources.kind.', 'data_sources.tag.', 'data_sources.pitch.',
+  'review.status.', 'device.event.', 'sv.explain.', 'dashboard.field.', 'slides.kind.', 'slides.aspect.'];
 
-// The view and every local module it pulls in, statically or with import().
-function moduleGraph(entry) {
+// The views and every local module they pull in, statically or with import().
+function moduleGraph(entries) {
   const seen = new Set();
-  const stack = [entry];
+  const stack = [...entries];
   while (stack.length) {
     const f = stack.pop();
     if (seen.has(f)) continue;
@@ -33,14 +39,20 @@ function moduleGraph(entry) {
 }
 
 test('every key the Schedule page uses is in en.js and de.js', () => {
-  const files = moduleGraph('views/schedule.js');
-  assert.ok(files.includes('lib/schedule-calendar.js'), 'the calendar is part of the page');
+  const enKeys = new Set([...read('i18n/en.js').matchAll(/^\s*'([^']+)':/gm)].map((m) => m[1]));
+  const files = moduleGraph(ENTRIES);
   const keys = new Set();
+  let all = '';
   for (const f of files) {
     const src = read(f);
-    for (const m of src.matchAll(/\bt\(\s*'([a-zA-Z0-9_.-]+)'/g)) keys.add(m[1]);
+    all += src;
+    // A key ending in '.' is a prefix ('review.status.' + status), covered by FAMILIES.
+    for (const m of src.matchAll(/\bt\(\s*'([a-zA-Z0-9_.-]+)'/g)) if (!m[1].endsWith('.')) keys.add(m[1]);
     for (const m of src.matchAll(/\btn\(\s*'([a-zA-Z0-9_.-]+)'/g)) { keys.add(`${m[1]}_one`); keys.add(`${m[1]}_other`); }
+    for (const m of src.matchAll(/['"`]([a-zA-Z0-9_]+\.[a-zA-Z0-9_.-]+)['"`]/g)) if (enKeys.has(m[1])) keys.add(m[1]);
   }
+  const used = FAMILIES.filter((p) => all.includes(p) || all.includes(`${p.slice(0, -1)}_\${`) || all.includes(`${p}\${`));
+  for (const k of enKeys) if (used.some((p) => k.startsWith(p))) keys.add(k);
   assert.ok(keys.size > 400, `found only ${keys.size} keys`);
   for (const f of ['en.js', 'de.js']) {
     const src = read(`i18n/${f}`);
