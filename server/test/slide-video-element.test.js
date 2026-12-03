@@ -98,7 +98,10 @@ test('text over a video element is "cannot measure", never a contrast pass or fa
 
 test('the editor offers it: a Video tool, the video picker, kept aspect, corner radius', () => {
   const ed = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'js', 'views', 'slides.js'), 'utf8');
-  assert.match(ed, /video: \{ icon: '▶', label: 'Video'/);
+  // The tool's name is translated: KINDS holds the icon, slides.kind.<kind> the label.
+  assert.match(ed, /video: \{ icon: '▶', size: 0/);
+  const en = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'js', 'i18n', 'en.js'), 'utf8');
+  assert.match(en, /'slides\.kind\.video': "Video"/);
   assert.match(ed, /KEEP_ASPECT_KINDS = \['image', 'video', 'lettering'\]/);
   // The labels are translated (slides.slide.video, slides.props.corner); the controls are what matter.
   assert.match(ed, /e\.kind === 'video'\s*\n\s*\? row\(esc\(t\('slides\.slide\.video'\)\), `<select class="input" id="pImg">[\s\S]{0,120}videoContent\(\)/);
